@@ -93,10 +93,11 @@ struct IssueDetailView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollPosition($scrollPosition)
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.visibleRect.maxY < geometry.contentSize.height - 160
-            } action: { _, away in
-                withAnimation(.snappy) { awayFromBottom = away }
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentSize.height - geometry.visibleRect.maxY
+            } action: { _, distance in
+                let away = Self.showsJumpToLatest(distance: distance, showing: awayFromBottom)
+                if away != awayFromBottom { withAnimation(.snappy) { awayFromBottom = away } }
             }
             .refreshable { await store.refresh() }
             .safeAreaInset(edge: .bottom) {
@@ -292,6 +293,15 @@ struct IssueDetailView: View {
 
     /// Floats above the composer once the reader scrolls up from the latest
     /// comments; ⌘↓ does the same with a hardware keyboard.
+    /// Whether the jump-to-latest button shows, `distance` points above the end
+    /// of the timeline. The button sits in the bottom inset, so showing or
+    /// hiding it moves `distance` by up to its height. With a single threshold
+    /// a position near it flipped the button on every layout pass and froze
+    /// the main thread, so it appears and disappears at points further apart.
+    static func showsJumpToLatest(distance: CGFloat, showing: Bool) -> Bool {
+        showing ? distance > 120 : distance > 240
+    }
+
     private var jumpToLatestButton: some View {
         Button("Jump to Latest", systemImage: "arrow.down") { jumpToLatest() }
             .labelStyle(.iconOnly)
